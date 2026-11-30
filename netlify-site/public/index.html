@@ -1275,6 +1275,7 @@ function chooseHospital(place){
  go('N-E3');
 }
 function confirmHospital(){
+ track('destination_select',{input:'confirmed'});
  if(tripEdit==='hospital'){tripEdit='';go('N-E7');return}
  if(tripMode==='walk'){routeForTrip('walk');return}
  if(tripMode==='taxi'){
