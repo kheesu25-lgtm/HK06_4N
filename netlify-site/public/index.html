@@ -500,7 +500,7 @@ function say(text,after){
 const alerts={E1:'어디로 가고 싶으세요?',E2:'○○병원이에요?',E3:'택시를 탈까요? 걸어서 갈까요?',E4:'지금 계신 곳에서 부를까요?', 'E4-1':'그럼 어디로 부를까요?',E6:'택시가 도착했어요! 서울 00바 0000 차량이에요.',E7:'다른 길로 갈까요? 계속 부를까요?',E8:'택시가 3분 뒤에 도착한대요.', 'E8-1':'택시가 도착했어요. 확인해 주세요.',E9:'택시가 도착했어요! 서울 00바 0000 차량이에요.',E9s:'택시가 도착했어요! 서울 00바 0000 차량이에요.',E6s:'택시가 도착했어요! 서울 00바 0000 차량이에요.',E5:'큰길로 나가세요.',W1:'약국에서 왼쪽으로 가세요.',W2:'멈춰서 비춰 주세요. 이쪽으로 가세요.',E10:'잘 오셨어요!'};
 const routes={
  E2:{응:()=>go(taxiFirst?'E4':'E3'),아니:()=>{alternate=!alternate;go('E2',true)}},
- E3:{택시:'E4',걸어서:()=>{routeMode='walk';go('D1')}},E4:{응:'E6',아니:'E4-1'},
+ E3:{택시:'E4',걸어서:()=>{routeMode='walk';track('walk_guidance_start',{screen:location.hash.slice(1)||'home'});go('D1')}},E4:{응:'E6',아니:'E4-1'},
  E6:{'택시를 불렀어요':'E8','택시가 안 잡혀요':'E7'},
  'E8-1':{응:'E9',아니:'E8'},E9:{알겠어:'E10'},
  E5:{알겠어:'E6',잠깐:()=>say('잠깐 멈춰 있을게요.')},
@@ -518,7 +518,24 @@ document.addEventListener('click',e=>{
  if(label==='눌러서 말하기')track('voice_talk_click',{screen:location.hash.slice(1)||'home'});
  else if(b.id==='guidance-retry')track('guidance_audio_click',{screen:location.hash.slice(1)||'home'});
  else if(b.id==='route-find')track('route_find_click',{mode:routeMode});
+ else if(b.id==='previous')track('back_click',{screen:location.hash.slice(1)||'home'});
+ else if(label.includes('지도'))track('map_button_click',{screen:location.hash.slice(1)||'home',label:label.slice(0,30)});
 },true);
+let firstUtteranceSent=false;
+function utteranceCategory(t){
+ if(/택시|차\s?불러|호출/u.test(t))return 'taxi';
+ if(/걸어|도보|걸을/u.test(t))return 'walk';
+ if(/병원|의원|진료|약국/u.test(t))return 'hospital';
+ if(/지도|경로|길/u.test(t))return 'map_route';
+ if(/아니|싫어/u.test(t))return 'no';
+ if(/^(응|네|예|맞아|좋아)/u.test(t.trim()))return 'yes';
+ if(/이전|뒤로/u.test(t))return 'back';
+ return 'other';
+}
+function trackFirstUtterance(text){
+ if(firstUtteranceSent)return;firstUtteranceSent=true;
+ track('first_utterance',{category:utteranceCategory(String(text||'')),screen:location.hash.slice(1)||'home'});
+}
 function go(next,replace=false,quiet=false){
  track('app_screen',{screen:next});
  const target='#'+next;
@@ -558,6 +575,7 @@ async function startVoice(duringGuidance=false){
  if(revision!==speechRevision||preferences.open||document.hidden)return;
  listen(text=>{
   if(narratingText)stopGuidance();
+  trackFirstUtterance(text);
   heard(text);
   if(revision===speechRevision)voiceRetry=setTimeout(startVoice,300);
  },error=>{
@@ -1267,6 +1285,7 @@ function openTripMap(){origin='N-E1';go('W3')}
 let autoFindWalking=false;
 function routeForTrip(mode){
  routeMode=mode;pickup=pickupAddress||flowHome().address;
+ if(mode==='walk')track('walk_guidance_start',{screen:location.hash.slice(1)||'home'});
  autoFindWalking=mode==='walk';
  go('D1');
 }
